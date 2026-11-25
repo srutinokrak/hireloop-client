@@ -21,6 +21,7 @@ type Application = JobApplication & { _id?: string }
 const statusStyles: Record<ApplicationStatus, string> = {
   Applied: "bg-zinc-700/50 text-zinc-300",
   Review: "border border-amber-500/25 bg-amber-500/10 text-amber-400",
+  Interview: "border border-violet-500/25 bg-violet-500/10 text-violet-400",
   Shortlisted: "border border-blue-500/25 bg-blue-500/10 text-blue-400",
   Rejected: "border border-red-500/25 bg-red-500/10 text-red-400",
   Offered: "border border-emerald-500/25 bg-emerald-500/10 text-emerald-400",

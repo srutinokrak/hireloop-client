@@ -1,86 +1,129 @@
 "use client"
 
-import { useState, type ChangeEvent } from "react"
+import { useEffect, useRef, useState, type ChangeEvent } from "react"
 import Link from "next/link"
-import { Eye, EyeOff, LockIcon, MailIcon, UserIcon } from "lucide-react"
+import {
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  Mail,
+  Trash2,
+  Upload,
+  User,
+  Users,
+} from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { string } from "better-auth"
 
-// The two modes of this form.
 const modes = [
   { key: "signin", label: "Sign In", href: "/sign-in" },
   { key: "signup", label: "Sign Up", href: "/sign-up" },
 ] as const
 
 type Mode = (typeof modes)[number]["key"]
+type UserRole = "seeker" | "recruiter"
+type AuthField = "name" | "email" | "password"
 
-// Everything the form collects and hands to the page (name only on sign up,
-// role is "seeker" | "recruiter", stays "seeker" on sign in).
 export type AuthFormData = {
   name: string
   email: string
   password: string
-  role: "seeker" | "recruiter"
+  role: UserRole
+  image?: string
 }
 
-// The pick-a-role pills shown on Sign Up.
 const roleOptions = [
-  { value: "seeker", label: "Seeker" },
-  { value: "recruiter", label: "Recruiter" },
+  { value: "seeker", label: "Job Seeker", icon: Users },
+  { value: "recruiter", label: "Recruiter", icon: User },
 ] as const
 
-// Shared styles for the inputs.
 const inputClass =
-  "w-full rounded-xl border border-white/10 bg-[#111112] py-2.5 pr-3 pl-10 text-sm text-foreground outline-none transition-colors focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
+  "h-12 w-full rounded-lg border border-white/10 bg-[#111112] py-2.5 pr-11 pl-11 text-sm text-foreground outline-none transition-colors placeholder:text-white/50 focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
 
-const iconClass =
-  "pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+const labelClass = "mb-2 block text-sm text-foreground/80"
 
 export function AuthForm({
   mode,
   onSubmit,
 }: {
   mode: Mode
-  onSubmit?: (data: AuthFormData) => Promise<void | { error?: { message?: string | null } }>
+  onSubmit?: (
+    data: AuthFormData
+  ) => Promise<void | { error?: { message?: string | null } }>
 }) {
+  const isSignup = mode === "signup"
+  const [values, setValues] = useState<AuthFormData>({
+    name: "",
+    email: "",
+    password: "",
+    role: "seeker",
+    image: ''
+  })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showPassword, setShowPassword] = useState(false)
+  const [imagePreview, setImagePreview] = useState<string | null>(null)
   const [selectedImageName, setSelectedImageName] = useState("")
+  const imageInputRef = useRef<HTMLInputElement>(null)
 
-  function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
-    setSelectedImageName(event.target.files?.[0]?.name ?? "")
+  useEffect(
+    () => () => {
+      if (imagePreview) URL.revokeObjectURL(imagePreview)
+    },
+    [imagePreview]
+  )
+
+ async function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+
+    if (!file) return
+
+    const formData = new FormData()
+    formData.append("image", file)
+
+    const imgbbAPI = `https://api.imgbb.com/1/upload?key=${process.env.NEXT_PUBLIC_IMGBB_API_KEY}`
+
+    const res = await fetch(imgbbAPI,{
+      method: 'POST',
+      body: formData
+    })
+
+    const result = await res.json()
+    const imageURL = result.data.url
+    console.log(result);
+    setValues((prev)=>({...prev,image: imageURL}))
+    setImagePreview(URL.createObjectURL(file))
+    setSelectedImageName(file.name)
+
+
   }
 
-  // 1. Collect every input inside the form by its name.
-  function collectFormData(form: HTMLFormElement): AuthFormData {
-    const values = Object.fromEntries(new FormData(form)) as Record<string, string>
-
-    return {
-      name: values.name ?? "",
-      email: values.email,
-      password: values.password,
-      role: (values.role ?? "seeker") as AuthFormData["role"], // picked on sign up, "seeker" on sign in
-    }
+  function clearImage() {
+    setImagePreview(null)
+    setSelectedImageName("")
+    if (imageInputRef.current) imageInputRef.current.value = ""
   }
 
-  // 2. Hand the data to the page (which sends it to better-auth).
+  function setField(field: AuthField, value: string) {
+    setValues((current) => ({ ...current, [field]: value }))
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault() // stop the browser refresh
-
+    event.preventDefault()
     setLoading(true)
     setError(null)
 
-    const data = collectFormData(event.currentTarget)
-    console.log("Form data:", data)
+    const data: AuthFormData = {
+      ...values,
+      name: isSignup ? values.name : "",
+      role: isSignup ? values.role : "seeker",
+    }
 
     try {
       const result = await onSubmit?.(data)
-      // Pages return better-auth's { data, error }, show the error if there is one.
-      if (result?.error?.message) {
-        setError(result.error.message)
-      }
+      if (result?.error?.message) setError(result.error.message)
     } catch (submitError) {
       setError(
         submitError instanceof Error
@@ -93,16 +136,26 @@ export function AuthForm({
   }
 
   return (
-    <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#161616]/90 p-6 shadow-2xl backdrop-blur-sm">
-      {/* Toggle between Sign In / Sign Up */}
-      <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#111112] p-1">
+    <section className="w-full max-w-md rounded-2xl border border-white/10 bg-[#161616]/95 p-6 shadow-2xl backdrop-blur-sm sm:p-8">
+      <header className="mb-7 flex flex-col gap-2 text-center">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          {isSignup ? "Create your account" : "Welcome back"}
+        </h1>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          {isSignup
+            ? "Set up your account and start finding the right opportunities."
+            : "Sign in to continue to HireLoop."}
+        </p>
+      </header>
+
+      <div className="mb-6 grid grid-cols-2 gap-1 rounded-xl bg-[#111112] p-1">
         {modes.map((tab) => (
           <Link
             key={tab.key}
             href={tab.href}
             aria-current={mode === tab.key ? "page" : undefined}
             className={cn(
-              "rounded-lg py-2 text-center text-sm transition-colors",
+              "rounded-lg py-2.5 text-center text-sm transition-colors",
               mode === tab.key
                 ? "bg-primary font-medium text-primary-foreground"
                 : "text-muted-foreground hover:text-foreground"
@@ -113,130 +166,196 @@ export function AuthForm({
         ))}
       </div>
 
-      {/* The form itself */}
-      <form onSubmit={handleSubmit} className="mt-6 flex flex-col gap-4">
-        {mode === "signup" && (
+      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+        {isSignup && (
+          <>
+            <fieldset>
+              <legend className={labelClass}>Joining HireLoop as</legend>
+              <div className="grid grid-cols-2 gap-2">
+                {roleOptions.map(({ value, label, icon: Icon }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={values.role === value}
+                    onClick={() =>
+                      setValues((current) => ({ ...current, role: value }))
+                    }
+                    className={cn(
+                      "flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                      values.role === value
+                        ? "border-primary/50 bg-primary/15 text-primary"
+                        : "border-white/10 bg-[#111112] text-muted-foreground hover:border-white/25 hover:text-foreground"
+                    )}
+                  >
+                    <Icon aria-hidden className="size-4" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend className={labelClass}>Profile photo (optional)</legend>
+              <div className="flex min-w-0 items-center gap-3">
+                {imagePreview ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={imagePreview}
+                    alt="Selected profile photo preview"
+                    className="size-12 shrink-0 rounded-full border border-white/10 object-cover"
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="flex size-12 shrink-0 items-center justify-center rounded-full border border-white/10 bg-[#1A1A1F]"
+                  >
+                    <User className="size-5 text-white/50" />
+                  </span>
+                )}
+
+                <label className="flex h-11 shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-white/10 bg-[#1A1A1F] px-4 text-sm text-foreground/80 transition-colors hover:border-white/25 hover:text-foreground">
+                  <Upload aria-hidden className="size-4" />
+                  {selectedImageName ? "Change image" : "Upload image"}
+                  <input
+                    ref={imageInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="sr-only"
+                    onChange={handleImageChange}
+                  />
+                </label>
+
+                {selectedImageName && (
+                  <>
+                    <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+                      {selectedImageName}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={clearImage}
+                      aria-label="Remove selected image"
+                      className="rounded-md p-2 text-muted-foreground transition-colors hover:text-foreground"
+                    >
+                      <Trash2 aria-hidden className="size-4" />
+                    </button>
+                  </>
+                )}
+              </div>
+            </fieldset>
+
+            <div>
+              <label htmlFor="name" className={labelClass}>
+                Full name
+              </label>
+              <div className="relative">
+                <User
+                  aria-hidden
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                />
+                <input
+                  id="name"
+                  name="name"
+                  type="text"
+                  autoComplete="name"
+                  required
+                  minLength={2}
+                  maxLength={80}
+                  value={values.name}
+                  onChange={(event) => setField("name", event.target.value)}
+                  placeholder="Full name"
+                  className={inputClass}
+                />
+              </div>
+            </div>
+          </>
+        )}
+
+        <div>
+          <label htmlFor="email" className={labelClass}>
+            Email address
+          </label>
           <div className="relative">
-            <UserIcon className={iconClass} aria-hidden />
+            <Mail
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            />
             <input
-              id="name"
-              name="name"
-              type="text"
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
               required
-              placeholder="Full name"
+              value={values.email}
+              onChange={(event) => setField("email", event.target.value)}
+              placeholder="you@example.com"
               className={inputClass}
             />
           </div>
-        )}
+        </div>
 
-        {mode === "signup" && (
-          <div className="flex flex-col gap-2">
-            <label htmlFor="profile-image" className="text-sm text-muted-foreground">
-              Profile image
-            </label>
-            <input
-              id="profile-image"
-              name="profileImage"
-              type="file"
-              accept="image/*"
-              onChange={handleImageChange}
-              className="w-full text-sm text-muted-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-white/10 file:px-3 file:py-2 file:text-sm file:text-foreground"
+        <div>
+          <label htmlFor="password" className={labelClass}>
+            Password
+          </label>
+          <div className="relative">
+            <LockKeyhole
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
             />
-            {selectedImageName && (
-              <p className="truncate text-xs text-muted-foreground">
-                Selected: {selectedImageName}
-              </p>
-            )}
+            <input
+              id="password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete={isSignup ? "new-password" : "current-password"}
+              required
+              minLength={8}
+              maxLength={72}
+              value={values.password}
+              onChange={(event) => setField("password", event.target.value)}
+              placeholder={isSignup ? "At least 8 characters" : "Your password"}
+              className={inputClass}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((visible) => !visible)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              className="absolute top-1/2 right-2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground transition-colors hover:text-foreground"
+            >
+              {showPassword ? (
+                <EyeOff aria-hidden className="size-4" />
+              ) : (
+                <Eye aria-hidden className="size-4" />
+              )}
+            </button>
           </div>
-        )}
-
-        <div className="relative">
-          <MailIcon className={iconClass} aria-hidden />
-          <input
-            id="email"
-            name="email"
-            type="email"
-            required
-            placeholder="Email address"
-            className={inputClass}
-          />
         </div>
 
-        <div className="relative">
-          <LockIcon className={iconClass} aria-hidden />
-          <input
-            id="password"
-            name="password"
-            type={showPassword ? "text" : "password"}
-            required
-            minLength={8}
-            placeholder="Password"
-            className={cn(inputClass, "pr-10")}
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword((visible) => !visible)}
-            aria-label={showPassword ? "Hide password" : "Show password"}
-            aria-pressed={showPassword}
-            className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
-          >
-            {showPassword ? (
-              <EyeOff className="size-4" aria-hidden />
-            ) : (
-              <Eye className="size-4" aria-hidden />
-            )}
-          </button>
-        </div>
-
-        {/* Pick a role (Sign Up only) — hidden radio buttons styled as pills */}
-        {mode === "signup" && (
-          <div>
-            <p className="mb-2 text-sm text-muted-foreground">I am a:</p>
-            <div className="flex gap-1 rounded-xl bg-[#111112] p-1">
-              {roleOptions.map((role) => (
-                <label key={role.value} className="flex-1 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="role"
-                    value={role.value}
-                    defaultChecked={role.value === "seeker"}
-                    className="peer sr-only"
-                  />
-                  <span className="block rounded-lg py-2 text-center text-sm text-muted-foreground transition-colors peer-checked:bg-primary peer-checked:font-medium peer-checked:text-primary-foreground">
-                    {role.label}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <Button type="submit" size="lg" disabled={loading} className="mt-2 w-full rounded-xl">
-          {loading ? "Please wait..." : mode === "signin" ? "Sign In" : "Create Account"}
+        <Button
+          type="submit"
+          size="lg"
+          disabled={loading}
+          className="mt-1 w-full rounded-xl"
+        >
+          {loading ? "Please wait..." : isSignup ? "Create Account" : "Sign In"}
         </Button>
 
-        {/* Server error message (e.g. "email is already taken") */}
-        {error && <p className="text-xs text-destructive">{error}</p>}
-
-        {/* Switch link below the button */}
-        <p className="mt-1 text-center text-sm text-muted-foreground">
-          {mode === "signin" ? (
-            <>
-              New to HireLoop?{" "}
-              <Link href="/sign-up" className="text-primary hover:underline">
-                Sign Up
-              </Link>
-            </>
-          ) : (
-            <>
-              Already have an account?{" "}
-              <Link href="/sign-in" className="text-primary hover:underline">
-                Sign In
-              </Link>
-            </>
-          )}
-        </p>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
       </form>
-    </div>
+
+      <p className="mt-7 text-center text-sm text-muted-foreground">
+        {isSignup ? "Already have an account? " : "New to HireLoop? "}
+        <Link
+          href={isSignup ? "/sign-in" : "/sign-up"}
+          className="font-medium text-primary hover:underline"
+        >
+          {isSignup ? "Sign In" : "Sign Up"}
+        </Link>
+      </p>
+    </section>
   )
 }

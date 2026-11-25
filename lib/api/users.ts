@@ -1,20 +1,15 @@
-import { headers } from "next/headers";
-import { auth } from "../auth";
+"use server"
+import { authFetch } from "../core/server";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:5000"
 
-export const getUsers = async()=>{
-    const users = await auth.api.listUsers({
-    query: {
-   
-        sortBy: "name", // The field to sort by.
-        sortDirection: "desc", // The direction to sort by.
 
-    },
-    headers: await headers(),
-});
+export const getUsers = async ()=>{
+  const res = await authFetch(`${BASE_URL}/users`)
+   const users = await res.json()
+
   return {
-    ...users,
+    users,
     fetchedAt: Date.now(),
   }
 }
@@ -22,5 +17,5 @@ export const getUsers = async()=>{
 export const getUserPremiumById = async(userId: string) =>{
     const response = await fetch(`${BASE_URL}/users/${userId}/premium`)
     return response.json()
-    
+  
 }

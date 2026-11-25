@@ -9,6 +9,7 @@ type AuthformData = {
   email: string
   password: string
   role?: "seeker" | "recruiter"
+  image?:string
 }
 
 const SignUpPage = () => {
@@ -21,6 +22,7 @@ const SignUpPage = () => {
       password: data.password,
       role: data.role,
       callbackURL: "/",
+      image: data.image
     })
     console.log("Signup response:", signupResponse, error)
     if (error) {
