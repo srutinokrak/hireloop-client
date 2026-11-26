@@ -170,7 +170,7 @@ export function AuthForm({
         {isSignup && (
           <>
             <fieldset>
-              <legend className={labelClass}>Joining HireLoop as</legend>
+              <legend className={labelClass}>Joining HireLoop as a</legend>
               <div className="grid grid-cols-2 gap-2">
                 {roleOptions.map(({ value, label, icon: Icon }) => (
                   <button
