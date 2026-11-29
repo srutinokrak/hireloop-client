@@ -41,7 +41,7 @@ export function JobSearchBar() {
           id="job-search"
           name="searchField"
           type="search"
-          placeholder="Search by job title, company, or keywords..."
+          placeholder="Search by job title, company, or keywords"
           className="h-11 w-full rounded-md border-white/6 bg-[#1a1a1d] pr-3 pl-10 text-sm text-white placeholder:text-zinc-500"
         />
       </div>
