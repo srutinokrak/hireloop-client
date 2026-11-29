@@ -47,7 +47,7 @@ export function JobSearchBar() {
       </div>
       <Button
         type="submit"
-        className="h-11 bg-white px-5 text-blue-500 hover:bg-zinc-200 border-2 border-blue-400 sm:px-6"
+        className="h-11 bg-white px-5 text-blue-500 hover:bg-zinc-200 border-2 border-blue-500 sm:px-6"
       >
         Search Jobs 
       </Button>
